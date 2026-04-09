@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClearPath - Ambulance Driver Login</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',sans-serif;background:#0a0e17;color:#e2e8f0;min-height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.bg-grid{position:fixed;inset:0;background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);background-size:40px 40px;z-index:0}
+.pulse-ring{position:absolute;width:300px;height:300px;border-radius:50%;border:2px solid rgba(239,68,68,.15);animation:pulse-ring 3s ease-out infinite;top:50%;left:50%;transform:translate(-50%,-50%)}
+.pulse-ring:nth-child(2){animation-delay:1s;width:400px;height:400px}
+.pulse-ring:nth-child(3){animation-delay:2s;width:500px;height:500px}
+@keyframes pulse-ring{0%{opacity:1;transform:translate(-50%,-50%) scale(.8)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.3)}}
+.login-container{position:relative;z-index:10;width:420px}
+.login-card{background:rgba(15,20,35,.85);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:48px 40px;backdrop-filter:blur(20px);box-shadow:0 25px 60px rgba(0,0,0,.5)}
+.logo{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:8px}
+.logo .dot{width:12px;height:12px;border-radius:50%;background:#ef4444;animation:pulse-dot 2s ease-in-out infinite}
+@keyframes pulse-dot{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.6)}50%{box-shadow:0 0 0 12px rgba(239,68,68,0)}}
+.logo h1{font-size:28px;font-weight:700;letter-spacing:-0.5px}
+.subtitle{text-align:center;color:#64748b;font-size:14px;margin-bottom:32px}
+.role-tabs{display:flex;gap:8px;margin-bottom:28px;background:rgba(255,255,255,.04);border-radius:12px;padding:4px}
+.role-tab{flex:1;padding:10px;border:none;background:transparent;color:#64748b;font-size:13px;font-weight:600;border-radius:10px;cursor:pointer;transition:.3s}
+.role-tab.active{background:rgba(239,68,68,.15);color:#ef4444}
+.role-tab:hover:not(.active){color:#94a3b8}
+.form-group{margin-bottom:20px}
+.form-group label{display:block;font-size:12px;font-weight:600;color:#94a3b8;margin-bottom:8px;text-transform:uppercase;letter-spacing:1px}
+.form-group input{width:100%;padding:14px 16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;color:#e2e8f0;font-size:15px;transition:.3s;outline:none}
+.form-group input:focus{border-color:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.1)}
+.form-group input::placeholder{color:#475569}
+.login-btn{width:100%;padding:16px;border:none;border-radius:14px;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;font-size:16px;font-weight:700;cursor:pointer;transition:.3s;margin-top:8px;letter-spacing:.5px}
+.login-btn:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(239,68,68,.35)}
+.login-btn:active{transform:translateY(0)}
+.vehicle-id{display:flex;align-items:center;gap:10px;margin-bottom:20px;padding:12px 16px;background:rgba(34,211,238,.05);border:1px solid rgba(34,211,238,.15);border-radius:12px}
+.vehicle-id i{color:#22d3ee;font-size:18px}
+.vehicle-id input{flex:1;background:transparent;border:none;color:#e2e8f0;font-size:14px;outline:none}
+.vehicle-id input::placeholder{color:#475569}
+.footer-text{text-align:center;margin-top:24px;font-size:12px;color:#475569}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="pulse-ring"></div>
+<div class="pulse-ring"></div>
+<div class="pulse-ring"></div>
+<div class="login-container">
+<div class="login-card">
+<div class="logo"><div class="dot"></div><h1>ClearPath</h1></div>
+<p class="subtitle">Emergency Vehicle Management System</p>
+<div class="role-tabs">
+<button class="role-tab active" onclick="switchRole('driver')"><i class="fas fa-ambulance"></i> Driver</button>
+<button class="role-tab" onclick="switchRole('police')"><i class="fas fa-shield-halved"></i> Control Room</button>
+</div>
+<form id="loginForm" onsubmit="handleLogin(event)">
+<div class="form-group">
+<label>Username / Badge ID</label>
+<input type="text" id="username" placeholder="Enter your ID" required>
+</div>
+<div class="form-group">
+<label>Password</label>
+<input type="password" id="password" placeholder="Enter password" required>
+</div>
+<div class="vehicle-id" id="vehicleField">
+<i class="fas fa-truck-medical"></i>
+<input type="text" id="vehicleId" placeholder="Ambulance Vehicle ID (e.g. AMB-1042)">
+</div>
+<button type="submit" class="login-btn" id="loginBtn"><i class="fas fa-right-to-bracket"></i> Login as Driver</button>
+</form>
+<p class="footer-text">© 2026 ClearPath Systems • Secure Access</p>
+</div>
+</div>
+<script>
+let currentRole='driver';
+function switchRole(role){
+  currentRole=role;
+  document.querySelectorAll('.role-tab').forEach(t=>t.classList.remove('active'));
+  event.target.closest('.role-tab').classList.add('active');
+  const vf=document.getElementById('vehicleField');
+  const btn=document.getElementById('loginBtn');
+  if(role==='police'){vf.style.display='none';btn.innerHTML='<i class="fas fa-right-to-bracket"></i> Login to Control Room';}
+  else{vf.style.display='flex';btn.innerHTML='<i class="fas fa-right-to-bracket"></i> Login as Driver';}
+}
+function handleLogin(e){
+  e.preventDefault();
+  const u=document.getElementById('username').value;
+  const p=document.getElementById('password').value;
+  if(currentRole==='driver'){
+    localStorage.setItem('clearpath_user',JSON.stringify({role:'driver',name:u,vehicle:document.getElementById('vehicleId').value||'AMB-1042'}));
+    window.location.href='driver-dashboard.html';
+  }else{
+    localStorage.setItem('clearpath_user',JSON.stringify({role:'police',name:u}));
+    window.location.href='control-room.html';
+  }
+}
+</script>
+</body>
+</html>

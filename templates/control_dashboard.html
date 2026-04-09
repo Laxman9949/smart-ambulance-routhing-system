@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClearPath - Police Control Room</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',sans-serif;background:#0a0e17;color:#e2e8f0;height:100vh;overflow:hidden}
+.topbar{height:56px;background:rgba(15,20,35,.95);border-bottom:1px solid rgba(255,255,255,.06);display:flex;align-items:center;justify-content:space-between;padding:0 20px;backdrop-filter:blur(12px);position:relative;z-index:1000}
+.topbar .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+.topbar .dot{width:10px;height:10px;border-radius:50%;background:#3b82f6;animation:pulse-dot 2s infinite}
+@keyframes pulse-dot{0%,100%{box-shadow:0 0 0 0 rgba(59,130,246,.5)}50%{box-shadow:0 0 0 8px rgba(59,130,246,0)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.badge-ctrl{background:rgba(59,130,246,.12);color:#3b82f6;border:1px solid rgba(59,130,246,.25);padding:5px 14px;border-radius:20px;font-weight:600;font-size:12px;text-transform:uppercase}
+.logout-btn{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2);color:#ef4444;padding:6px 16px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600}
+.main{display:flex;height:calc(100vh - 56px)}
+.panel{background:rgba(15,20,35,.9);overflow-y:auto;backdrop-filter:blur(8px)}
+.panel-left{width:340px;border-right:1px solid rgba(255,255,255,.06);padding:16px}
+.panel-right{width:320px;border-left:1px solid rgba(255,255,255,.06);padding:16px}
+.map-area{flex:1;position:relative}
+#map{width:100%;height:100%}
+.section-title{font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.section-title i{color:#3b82f6;font-size:13px}
+.amb-card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:14px;margin-bottom:10px;cursor:pointer;transition:.3s}
+.amb-card:hover{border-color:rgba(59,130,246,.3);background:rgba(59,130,246,.03)}
+.amb-card.active{border-color:rgba(59,130,246,.5);background:rgba(59,130,246,.05)}
+.amb-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.amb-header .id{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
+.amb-header .id .live-dot{width:8px;height:8px;border-radius:50%;animation:pulse-dot 2s infinite}
+.status-pill{font-size:10px;font-weight:700;padding:3px 10px;border-radius:12px;text-transform:uppercase;letter-spacing:.5px}
+.status-emergency{background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.2)}
+.status-enroute{background:rgba(234,179,8,.15);color:#eab308;border:1px solid rgba(234,179,8,.2)}
+.status-available{background:rgba(34,197,94,.15);color:#22c55e;border:1px solid rgba(34,197,94,.2)}
+.amb-details{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px}
+.amb-details .label{color:#64748b}
+.amb-details .value{text-align:right;font-weight:500}
+.amb-details .value.em{color:#ef4444}.amb-details .value.cy{color:#22d3ee}
+.live-coords{font-size:10px;color:#64748b;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.04);display:flex;align-items:center;gap:6px}
+.live-coords .blink{color:#22c55e;animation:blink 1s infinite}
+.hospital-item{display:flex;align-items:center;gap:10px;padding:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:12px;margin-bottom:8px;transition:.3s}
+.hospital-item:hover{border-color:rgba(255,255,255,.12)}
+.hospital-item .h-ico{width:36px;height:36px;border-radius:10px;background:rgba(239,68,68,.1);display:flex;align-items:center;justify-content:center;color:#ef4444;font-size:14px;flex-shrink:0}
+.hospital-item .h-info h4{font-size:13px;font-weight:600}
+.hospital-item .h-info p{font-size:11px;color:#64748b}
+.stats-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+.stat-box{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:12px;text-align:center}
+.stat-box .num{font-size:24px;font-weight:800;line-height:1}
+.stat-box .lbl{font-size:10px;color:#64748b;margin-top:4px;text-transform:uppercase;letter-spacing:.5px}
+.num-blue{color:#3b82f6}.num-red{color:#ef4444}.num-green{color:#22c55e}.num-cyan{color:#22d3ee}
+.driver-detail{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:16px;margin-bottom:12px}
+.driver-detail .driver-header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.driver-detail .avatar{width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,#3b82f6,#1d4ed8);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:#fff;flex-shrink:0}
+.driver-detail .driver-name{font-size:16px;font-weight:700}
+.driver-detail .driver-role{font-size:12px;color:#64748b}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px}
+.detail-grid .d-label{color:#64748b}
+.detail-grid .d-value{text-align:right;font-weight:500}
+.leaflet-container{background:#0d1117!important}
+.map-overlay-stats{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:flex;gap:12px;z-index:500}
+.map-stat{background:rgba(10,14,23,.9);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 18px;backdrop-filter:blur(12px);text-align:center}
+.map-stat .ms-num{font-size:20px;font-weight:800}
+.map-stat .ms-lbl{font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:1px}
+.track-btn{width:100%;padding:8px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;border:none;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;transition:.3s}
+.track-btn-follow{background:rgba(59,130,246,.15);color:#3b82f6;border:1px solid rgba(59,130,246,.2)}
+.track-btn-follow:hover{background:rgba(59,130,246,.25)}
+.map-controls{position:absolute;top:60px;right:16px;z-index:500;display:flex;flex-direction:column;gap:8px}
+.map-btn{width:40px;height:40px;border-radius:10px;background:rgba(10,14,23,.9);border:1px solid rgba(255,255,255,.08);color:#94a3b8;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;transition:.3s;backdrop-filter:blur(12px)}
+.map-btn:hover{color:#3b82f6;border-color:rgba(59,130,246,.3)}
+.map-btn.active{color:#3b82f6;border-color:rgba(59,130,246,.5);background:rgba(59,130,246,.1)}
+.trail-line{stroke-dasharray:8 6}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="logo"><div class="dot"></div><span>ClearPath Control</span></div>
+  <div class="status">
+    <span class="badge-ctrl"><i class="fas fa-shield-halved" style="margin-right:6px"></i>Police Control Room</span>
+    <span id="timeDisplay">--:--:--</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <span id="ctrlName" style="font-size:13px">Officer</span>
+    <button class="logout-btn" onclick="window.location.href='login.html'"><i class="fas fa-power-off"></i> Logout</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="panel panel-left">
+    <div class="stats-bar">
+      <div class="stat-box"><div class="num num-blue">12</div><div class="lbl">Total</div></div>
+      <div class="stat-box"><div class="num num-red">3</div><div class="lbl">Emergency</div></div>
+      <div class="stat-box"><div class="num num-cyan">5</div><div class="lbl">En Route</div></div>
+      <div class="stat-box"><div class="num num-green">4</div><div class="lbl">Available</div></div>
+    </div>
+    <div class="section-title"><i class="fas fa-ambulance"></i> Active Ambulances (Live)</div>
+
+    <div class="amb-card active" onclick="selectAmb(0)" id="amb-0">
+      <div class="amb-header">
+        <div class="id"><div class="live-dot" style="background:#ef4444"></div>AMB-1042</div>
+        <div class="status-pill status-emergency">Emergency</div>
+      </div>
+      <div class="amb-details">
+        <span class="label">Driver</span><span class="value">Rajesh Kumar</span>
+        <span class="label">Speed</span><span class="value cy" id="amb0speed">62 km/h</span>
+        <span class="label">Destination</span><span class="value em">St. John's</span>
+        <span class="label">ETA</span><span class="value em">3 min</span>
+      </div>
+      <div class="live-coords"><span class="blink">●</span> <span id="amb0coords">12.9710, 77.5940</span> • Updated <span id="amb0time">just now</span></div>
+      <button class="track-btn track-btn-follow" onclick="event.stopPropagation();followAmb(0)"><i class="fas fa-location-crosshairs"></i> Track Live</button>
+    </div>
+
+    <div class="amb-card" onclick="selectAmb(1)" id="amb-1">
+      <div class="amb-header">
+        <div class="id"><div class="live-dot" style="background:#eab308"></div>AMB-2087</div>
+        <div class="status-pill status-enroute">En Route</div>
+      </div>
+      <div class="amb-details">
+        <span class="label">Driver</span><span class="value">Priya Sharma</span>
+        <span class="label">Speed</span><span class="value cy" id="amb1speed">48 km/h</span>
+        <span class="label">Destination</span><span class="value">Fortis Hospital</span>
+        <span class="label">ETA</span><span class="value">8 min</span>
+      </div>
+      <div class="live-coords"><span class="blink">●</span> <span id="amb1coords">12.9650, 77.5800</span> • Updated <span id="amb1time">just now</span></div>
+      <button class="track-btn track-btn-follow" onclick="event.stopPropagation();followAmb(1)"><i class="fas fa-location-crosshairs"></i> Track Live</button>
+    </div>
+
+    <div class="amb-card" onclick="selectAmb(2)" id="amb-2">
+      <div class="amb-header">
+        <div class="id"><div class="live-dot" style="background:#ef4444"></div>AMB-3156</div>
+        <div class="status-pill status-emergency">Emergency</div>
+      </div>
+      <div class="amb-details">
+        <span class="label">Driver</span><span class="value">Amit Singh</span>
+        <span class="label">Speed</span><span class="value cy" id="amb2speed">71 km/h</span>
+        <span class="label">Destination</span><span class="value em">Manipal</span>
+        <span class="label">ETA</span><span class="value em">5 min</span>
+      </div>
+      <div class="live-coords"><span class="blink">●</span> <span id="amb2coords">12.9800, 77.6000</span> • Updated <span id="amb2time">just now</span></div>
+      <button class="track-btn track-btn-follow" onclick="event.stopPropagation();followAmb(2)"><i class="fas fa-location-crosshairs"></i> Track Live</button>
+    </div>
+
+    <div class="amb-card" onclick="selectAmb(3)" id="amb-3">
+      <div class="amb-header">
+        <div class="id"><div class="live-dot" style="background:#22c55e"></div>AMB-4201</div>
+        <div class="status-pill status-available">Available</div>
+      </div>
+      <div class="amb-details">
+        <span class="label">Driver</span><span class="value">Sunita Devi</span>
+        <span class="label">Speed</span><span class="value cy">0 km/h</span>
+        <span class="label">Location</span><span class="value">Station 4</span>
+        <span class="label">Status</span><span class="value" style="color:#22c55e">Standby</span>
+      </div>
+      <div class="live-coords"><span style="color:#64748b">●</span> <span id="amb3coords">12.9550, 77.5750</span> • Stationary</div>
+    </div>
+
+    <div class="amb-card" onclick="selectAmb(4)" id="amb-4">
+      <div class="amb-header">
+        <div class="id"><div class="live-dot" style="background:#eab308"></div>AMB-5089</div>
+        <div class="status-pill status-enroute">En Route</div>
+      </div>
+      <div class="amb-details">
+        <span class="label">Driver</span><span class="value">Vikram Patel</span>
+        <span class="label">Speed</span><span class="value cy" id="amb4speed">55 km/h</span>
+        <span class="label">Destination</span><span class="value">Apollo</span>
+        <span class="label">ETA</span><span class="value">12 min</span>
+      </div>
+      <div class="live-coords"><span class="blink">●</span> <span id="amb4coords">12.9880, 77.5680</span> • Updated <span id="amb4time">just now</span></div>
+      <button class="track-btn track-btn-follow" onclick="event.stopPropagation();followAmb(4)"><i class="fas fa-location-crosshairs"></i> Track Live</button>
+    </div>
+  </div>
+
+  <div class="map-area">
+    <div id="map"></div>
+    <div class="map-overlay-stats">
+      <div class="map-stat"><div class="ms-num num-red">3</div><div class="ms-lbl">Active Emergencies</div></div>
+      <div class="map-stat"><div class="ms-num num-green">47</div><div class="ms-lbl">Signals Preempted</div></div>
+      <div class="map-stat"><div class="ms-num num-cyan">4.2</div><div class="ms-lbl">Avg Response (min)</div></div>
+    </div>
+    <div class="map-controls">
+      <div class="map-btn" title="View All" onclick="viewAll()"><i class="fas fa-maximize"></i></div>
+      <div class="map-btn" title="Satellite" onclick="toggleSat()"><i class="fas fa-satellite"></i></div>
+      <div class="map-btn" title="Show Trails" onclick="toggleTrails()"><i class="fas fa-route"></i></div>
+    </div>
+  </div>
+
+  <div class="panel panel-right">
+    <div class="section-title"><i class="fas fa-user"></i> Selected Driver</div>
+    <div class="driver-detail" id="driverDetail">
+      <div class="driver-header">
+        <div class="avatar">RK</div>
+        <div><div class="driver-name">Rajesh Kumar</div><div class="driver-role">Senior Paramedic Driver</div></div>
+      </div>
+      <div class="detail-grid">
+        <span class="d-label">Badge ID</span><span class="d-value">DRV-4521</span>
+        <span class="d-label">Phone</span><span class="d-value">+91 98765 43210</span>
+        <span class="d-label">Vehicle</span><span class="d-value" style="color:#22d3ee">AMB-1042</span>
+        <span class="d-label">Experience</span><span class="d-value">8 years</span>
+        <span class="d-label">Shift</span><span class="d-value">Day (06:00-18:00)</span>
+        <span class="d-label">License</span><span class="d-value">KA-01-2024-EMR</span>
+        <span class="d-label">Rating</span><span class="d-value" style="color:#eab308">★ 4.8</span>
+        <span class="d-label">Trips Today</span><span class="d-value">5</span>
+      </div>
+    </div>
+
+    <div class="section-title"><i class="fas fa-hospital"></i> Nearby Hospitals</div>
+    <div class="hospital-item"><div class="h-ico"><i class="fas fa-hospital"></i></div><div class="h-info"><h4>St. John's Medical</h4><p>1.2 km • <span style="color:#22c55e">Beds: 12</span></p></div></div>
+    <div class="hospital-item"><div class="h-ico"><i class="fas fa-hospital"></i></div><div class="h-info"><h4>Fortis Hospital</h4><p>2.8 km • <span style="color:#22c55e">Beds: 8</span></p></div></div>
+    <div class="hospital-item"><div class="h-ico"><i class="fas fa-hospital"></i></div><div class="h-info"><h4>Manipal Hospital</h4><p>3.5 km • <span style="color:#eab308">Beds: 2</span></p></div></div>
+    <div class="hospital-item"><div class="h-ico"><i class="fas fa-hospital"></i></div><div class="h-info"><h4>Apollo Hospital</h4><p>4.1 km • <span style="color:#22c55e">Beds: 6</span></p></div></div>
+    <div class="hospital-item"><div class="h-ico"><i class="fas fa-hospital"></i></div><div class="h-info"><h4>Narayana Health</h4><p>5.3 km • <span style="color:#ef4444">Full</span></p></div></div>
+
+    <div class="section-title" style="margin-top:16px"><i class="fas fa-clock-rotate-left"></i> Live Activity Feed</div>
+    <div id="activityFeed" style="font-size:12px;color:#94a3b8;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;gap:8px;align-items:start"><span style="color:#ef4444;font-size:8px;margin-top:4px">●</span><span><b style="color:#e2e8f0">AMB-1042</b> position updated <span style="color:#64748b">just now</span></span></div>
+      <div style="display:flex;gap:8px;align-items:start"><span style="color:#22c55e;font-size:8px;margin-top:4px">●</span><span><b style="color:#e2e8f0">AMB-3156</b> signal preempted <span style="color:#64748b">5s ago</span></span></div>
+      <div style="display:flex;gap:8px;align-items:start"><span style="color:#eab308;font-size:8px;margin-top:4px">●</span><span><b style="color:#e2e8f0">AMB-2087</b> approaching Fortis <span style="color:#64748b">15s ago</span></span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const user=JSON.parse(localStorage.getItem('clearpath_user')||'{"name":"Officer"}');
+document.getElementById('ctrlName').textContent=user.name;
+setInterval(()=>{document.getElementById('timeDisplay').textContent=new Date().toLocaleTimeString()},1000);
+document.getElementById('timeDisplay').textContent=new Date().toLocaleTimeString();
+
+// Map
+const map=L.map('map',{zoomControl:false}).setView([12.971,77.594],13);
+const darkTile=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© CartoDB',maxZoom:19}).addTo(map);
+const satTile=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19});
+let isSat=false;
+
+// Ambulance data with live positions
+const ambData=[
+  {id:'AMB-1042',pos:[12.971,77.594],color:'#ef4444',driver:'Rajesh Kumar',status:'Emergency',dest:[12.975,77.595],trail:[]},
+  {id:'AMB-2087',pos:[12.965,77.580],color:'#eab308',driver:'Priya Sharma',status:'En Route',dest:[12.960,77.580],trail:[]},
+  {id:'AMB-3156',pos:[12.980,77.600],color:'#ef4444',driver:'Amit Singh',status:'Emergency',dest:[12.985,77.605],trail:[]},
+  {id:'AMB-4201',pos:[12.955,77.575],color:'#22c55e',driver:'Sunita Devi',status:'Available',dest:null,trail:[]},
+  {id:'AMB-5089',pos:[12.988,77.568],color:'#eab308',driver:'Vikram Patel',status:'En Route',dest:[12.990,77.570],trail:[]}
+];
+
+// Hospital markers
+const hospData=[
+  {pos:[12.975,77.595],name:"St. John's Medical"},
+  {pos:[12.960,77.580],name:'Fortis Hospital'},
+  {pos:[12.985,77.605],name:'Manipal Hospital'},
+  {pos:[12.990,77.570],name:'Apollo Hospital'},
+  {pos:[12.955,77.610],name:'Narayana Health'}
+];
+const hospIcon=L.divIcon({html:'<div style="font-size:20px">🏥</div>',iconSize:[24,24],iconAnchor:[12,12],className:''});
+hospData.forEach(h=>L.marker(h.pos,{icon:hospIcon}).addTo(map).bindPopup('<b>'+h.name+'</b>'));
+
+// Create ambulance markers with pulse rings
+const ambMarkers=ambData.map((a,i)=>{
+  const pulseColor=a.status==='Emergency'?'rgba(239,68,68,.3)':a.status==='En Route'?'rgba(234,179,8,.2)':'rgba(34,197,94,.2)';
+  const icon=L.divIcon({
+    html:`<div style="position:relative">
+      <div style="position:absolute;width:40px;height:40px;border-radius:50%;background:${pulseColor};left:-6px;top:-6px;animation:pulse-ring 2s infinite"></div>
+      <div style="font-size:26px;position:relative;filter:drop-shadow(0 0 8px ${a.color})">🚑</div>
+    </div>`,
+    iconSize:[28,28],iconAnchor:[14,14],className:''
+  });
+  const m=L.marker(a.pos,{icon}).addTo(map);
+  m.bindPopup(`<div style="font-family:Segoe UI;min-width:180px">
+    <b style="font-size:14px">${a.id}</b><br>
+    <span style="color:#666">Driver:</span> ${a.driver}<br>
+    <span style="color:#666">Status:</span> <span style="color:${a.color};font-weight:600">${a.status}</span><br>
+    <span style="color:#666">Speed:</span> <span id="popup-speed-${i}">--</span> km/h<br>
+    <span style="color:#666">Lat:</span> <span id="popup-lat-${i}">${a.pos[0].toFixed(4)}</span><br>
+    <span style="color:#666">Lng:</span> <span id="popup-lng-${i}">${a.pos[1].toFixed(4)}</span>
+  </div>`);
+  return m;
+});
+
+// Route lines to destinations
+const routeLines=ambData.map((a,i)=>{
+  if(!a.dest) return null;
+  return L.polyline([a.pos,a.dest],{color:a.color,weight:3,opacity:.4,dashArray:'10 8'}).addTo(map);
+});
+
+// Trail lines (hidden by default)
+let trailLines=ambData.map(()=>null);
+let showTrails=false;
+
+// Follow mode
+let followIdx=-1;
+
+function followAmb(idx){
+  followIdx=idx;
+  map.flyTo(ambData[idx].pos,16,{duration:.8});
+  selectAmb(idx);
+}
+
+// Simulate live movement
+setInterval(()=>{
+  ambData.forEach((a,i)=>{
+    if(a.status==='Available') return;
+
+    // Store old position for trail
+    a.trail.push([...a.pos]);
+    if(a.trail.length>20) a.trail.shift();
+
+    // Move toward destination
+    if(a.dest){
+      const dlat=(a.dest[0]-a.pos[0])*.08+(Math.random()-.5)*.0008;
+      const dlng=(a.dest[1]-a.pos[1])*.08+(Math.random()-.5)*.0008;
+      a.pos=[a.pos[0]+dlat,a.pos[1]+dlng];
+    }else{
+      a.pos=[a.pos[0]+(Math.random()-.5)*.001,a.pos[1]+(Math.random()-.5)*.001];
+    }
+
+    // Update marker
+    ambMarkers[i].setLatLng(a.pos);
+
+    // Update route line
+    if(routeLines[i]) routeLines[i].setLatLngs([a.pos,a.dest]);
+
+    // Update trail
+    if(showTrails&&a.trail.length>1){
+      if(trailLines[i]) map.removeLayer(trailLines[i]);
+      trailLines[i]=L.polyline(a.trail,{color:a.color,weight:2,opacity:.3,dashArray:'4 4'}).addTo(map);
+    }
+
+    // Update sidebar coordinates
+    const speed=Math.floor(40+Math.random()*40);
+    const coordEl=document.getElementById(`amb${i}coords`);
+    const speedEl=document.getElementById(`amb${i}speed`);
+    const timeEl=document.getElementById(`amb${i}time`);
+    if(coordEl) coordEl.textContent=`${a.pos[0].toFixed(4)}, ${a.pos[1].toFixed(4)}`;
+    if(speedEl) speedEl.textContent=speed+' km/h';
+    if(timeEl) timeEl.textContent='just now';
+
+    // Update popup if open
+    const pSpeed=document.getElementById(`popup-speed-${i}`);
+    const pLat=document.getElementById(`popup-lat-${i}`);
+    const pLng=document.getElementById(`popup-lng-${i}`);
+    if(pSpeed) pSpeed.textContent=speed;
+    if(pLat) pLat.textContent=a.pos[0].toFixed(4);
+    if(pLng) pLng.textContent=a.pos[1].toFixed(4);
+  });
+
+  // Follow mode
+  if(followIdx>=0){
+    map.panTo(ambData[followIdx].pos,{animate:true,duration:.5});
+  }
+},1500);
+
+// Add random activity feed entries
+const feedMsgs=[
+  {c:'#ef4444',t:'emergency dispatch'},
+  {c:'#22c55e',t:'signal preempted'},
+  {c:'#eab308',t:'route recalculated'},
+  {c:'#22d3ee',t:'approaching hospital'},
+  {c:'#3b82f6',t:'position updated'},
+];
+setInterval(()=>{
+  const feed=document.getElementById('activityFeed');
+  const a=ambData[Math.floor(Math.random()*ambData.length)];
+  const msg=feedMsgs[Math.floor(Math.random()*feedMsgs.length)];
+  const entry=document.createElement('div');
+  entry.style.cssText='display:flex;gap:8px;align-items:start;animation:fadeIn .3s';
+  entry.innerHTML=`<span style="color:${msg.c};font-size:8px;margin-top:4px">●</span><span><b style="color:#e2e8f0">${a.id}</b> ${msg.t} <span style="color:#64748b">just now</span></span>`;
+  feed.insertBefore(entry,feed.firstChild);
+  if(feed.children.length>15) feed.removeChild(feed.lastChild);
+},4000);
+
+// Driver details
+const drivers=[
+  {name:'Rajesh Kumar',initials:'RK',role:'Senior Paramedic Driver',badge:'DRV-4521',phone:'+91 98765 43210',vehicle:'AMB-1042',exp:'8 years',shift:'Day (06:00-18:00)',license:'KA-01-2024-EMR',rating:'4.8',trips:'5'},
+  {name:'Priya Sharma',initials:'PS',role:'Paramedic Driver',badge:'DRV-3892',phone:'+91 98765 12345',vehicle:'AMB-2087',exp:'5 years',shift:'Day (06:00-18:00)',license:'KA-02-2023-EMR',rating:'4.6',trips:'3'},
+  {name:'Amit Singh',initials:'AS',role:'Emergency Driver',badge:'DRV-5104',phone:'+91 98765 67890',vehicle:'AMB-3156',exp:'10 years',shift:'Night (18:00-06:00)',license:'KA-03-2022-EMR',rating:'4.9',trips:'7'},
+  {name:'Sunita Devi',initials:'SD',role:'Paramedic Driver',badge:'DRV-2756',phone:'+91 98765 11111',vehicle:'AMB-4201',exp:'3 years',shift:'Day (06:00-18:00)',license:'KA-04-2025-EMR',rating:'4.5',trips:'0'},
+  {name:'Vikram Patel',initials:'VP',role:'Senior Driver',badge:'DRV-6023',phone:'+91 98765 22222',vehicle:'AMB-5089',exp:'12 years',shift:'Day (06:00-18:00)',license:'KA-05-2021-EMR',rating:'4.7',trips:'4'}
+];
+
+function selectAmb(idx){
+  document.querySelectorAll('.amb-card').forEach(c=>c.classList.remove('active'));
+  document.getElementById('amb-'+idx).classList.add('active');
+  map.flyTo(ambData[idx].pos,15,{duration:1});
+  const d=drivers[idx];
+  document.getElementById('driverDetail').innerHTML=`
+    <div class="driver-header"><div class="avatar">${d.initials}</div><div><div class="driver-name">${d.name}</div><div class="driver-role">${d.role}</div></div></div>
+    <div class="detail-grid">
+      <span class="d-label">Badge ID</span><span class="d-value">${d.badge}</span>
+      <span class="d-label">Phone</span><span class="d-value">${d.phone}</span>
+      <span class="d-label">Vehicle</span><span class="d-value" style="color:#22d3ee">${d.vehicle}</span>
+      <span class="d-label">Experience</span><span class="d-value">${d.exp}</span>
+      <span class="d-label">Shift</span><span class="d-value">${d.shift}</span>
+      <span class="d-label">License</span><span class="d-value">${d.license}</span>
+      <span class="d-label">Rating</span><span class="d-value" style="color:#eab308">★ ${d.rating}</span>
+      <span class="d-label">Trips Today</span><span class="d-value">${d.trips}</span>
+    </div>`;
+}
+
+function viewAll(){
+  followIdx=-1;
+  const bounds=L.latLngBounds(ambData.map(a=>a.pos));
+  map.fitBounds(bounds,{padding:[50,50]});
+}
+
+function toggleSat(){
+  isSat=!isSat;
+  if(isSat){map.removeLayer(darkTile);satTile.addTo(map);}
+  else{map.removeLayer(satTile);darkTile.addTo(map);}
+}
+
+function toggleTrails(){
+  showTrails=!showTrails;
+  if(!showTrails){trailLines.forEach(t=>{if(t)map.removeLayer(t);});trailLines=ambData.map(()=>null);}
+}
+</script>
+<style>@keyframes pulse-ring{0%{transform:scale(.8);opacity:1}100%{transform:scale(2);opacity:0}}@keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}</style>
+</body>
+</html>

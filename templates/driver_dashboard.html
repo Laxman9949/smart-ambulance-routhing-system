@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClearPath - Driver Dashboard</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',sans-serif;background:#0a0e17;color:#e2e8f0;height:100vh;overflow:hidden}
+.topbar{height:56px;background:rgba(15,20,35,.95);border-bottom:1px solid rgba(255,255,255,.06);display:flex;align-items:center;justify-content:space-between;padding:0 20px;backdrop-filter:blur(12px);z-index:1000;position:relative}
+.topbar .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+.topbar .dot{width:10px;height:10px;border-radius:50%;background:#ef4444;animation:pulse-dot 2s infinite}
+@keyframes pulse-dot{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.5)}50%{box-shadow:0 0 0 8px rgba(239,68,68,0)}}
+.topbar .status{display:flex;align-items:center;gap:16px;font-size:13px;color:#94a3b8}
+.badge-emergency{background:rgba(239,68,68,.12);color:#ef4444;border:1px solid rgba(239,68,68,.25);padding:5px 14px;border-radius:20px;font-weight:600;font-size:12px;text-transform:uppercase;animation:pulse-dot 2s infinite}
+.logout-btn{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2);color:#ef4444;padding:6px 16px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600}
+.main{display:flex;height:calc(100vh - 56px)}
+.panel{background:rgba(15,20,35,.9);overflow-y:auto;backdrop-filter:blur(8px)}
+.panel-left{width:320px;padding:16px;border-right:1px solid rgba(255,255,255,.06)}
+.panel-right{width:300px;padding:16px;border-left:1px solid rgba(255,255,255,.06)}
+.map-area{flex:1;position:relative}
+#map{width:100%;height:100%}
+.section-title{font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.section-title i{color:#22d3ee;font-size:13px}
+.card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:14px;margin-bottom:12px;transition:.3s}
+.card:hover{border-color:rgba(255,255,255,.12)}
+.road-status{display:flex;align-items:center;gap:12px}
+.road-status .icon-circle{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.icon-green{background:rgba(34,197,94,.1);color:#22c55e}
+.icon-red{background:rgba(239,68,68,.1);color:#ef4444}
+.icon-yellow{background:rgba(234,179,8,.1);color:#eab308}
+.icon-cyan{background:rgba(34,211,238,.1);color:#22d3ee}
+.road-status .info h4{font-size:14px;font-weight:600;margin-bottom:2px}
+.road-status .info p{font-size:11px;color:#64748b}
+.signal-bar{display:flex;gap:4px;margin-top:8px}
+.signal-bar span{flex:1;height:4px;border-radius:2px}
+.sg{background:#22c55e}.sr{background:#ef4444}.sy{background:#eab308}
+.traffic-meter .bar-bg{height:6px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;margin-top:8px}
+.traffic-meter .bar-fill{height:100%;border-radius:3px;transition:.5s}
+.hospital-card{display:flex;align-items:center;gap:12px;padding:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:14px;margin-bottom:10px;cursor:pointer;transition:.3s}
+.hospital-card:hover{border-color:rgba(34,211,238,.3);background:rgba(34,211,238,.03)}
+.hospital-card.selected{border-color:rgba(34,211,238,.6);background:rgba(34,211,238,.06)}
+.hospital-card .h-icon{width:44px;height:44px;border-radius:12px;background:rgba(239,68,68,.1);display:flex;align-items:center;justify-content:center;color:#ef4444;font-size:18px;flex-shrink:0}
+.hospital-card .h-info h4{font-size:14px;font-weight:600;margin-bottom:3px}
+.hospital-card .h-info .dist{font-size:12px;color:#22d3ee;font-weight:600}
+.hospital-card .h-info .addr{font-size:11px;color:#64748b;margin-top:2px}
+.hospital-card .h-eta{margin-left:auto;text-align:right}
+.hospital-card .h-eta .time{font-size:18px;font-weight:700;color:#22d3ee}
+.hospital-card .h-eta .unit{font-size:10px;color:#64748b}
+.nav-btn{width:100%;padding:10px;border:none;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;margin-top:6px;transition:.3s;display:flex;align-items:center;justify-content:center;gap:6px}
+.nav-btn-route{background:rgba(34,211,238,.1);color:#22d3ee;border:1px solid rgba(34,211,238,.2)}
+.nav-btn-route:hover{background:rgba(34,211,238,.2)}
+.sos-btn{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);padding:14px 40px;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border:none;border-radius:16px;font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 8px 30px rgba(239,68,68,.4);z-index:500;display:flex;align-items:center;gap:10px;transition:.3s}
+.sos-btn:hover{transform:translateX(-50%) translateY(-2px);box-shadow:0 12px 40px rgba(239,68,68,.5)}
+.speed-display{position:absolute;top:16px;right:16px;background:rgba(10,14,23,.9);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:16px 20px;z-index:500;text-align:center;backdrop-filter:blur(12px)}
+.speed-display .num{font-size:36px;font-weight:800;color:#22d3ee;line-height:1}
+.speed-display .unit{font-size:11px;color:#64748b;margin-top:2px}
+.map-controls{position:absolute;top:16px;left:16px;z-index:500;display:flex;flex-direction:column;gap:8px}
+.map-btn{width:44px;height:44px;border-radius:12px;background:rgba(10,14,23,.9);border:1px solid rgba(255,255,255,.08);color:#94a3b8;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;transition:.3s;backdrop-filter:blur(12px)}
+.map-btn:hover{color:#22d3ee;border-color:rgba(34,211,238,.3)}
+.map-btn.active{color:#22d3ee;border-color:rgba(34,211,238,.5);background:rgba(34,211,238,.1)}
+.nav-instruction{position:absolute;top:80px;left:50%;transform:translateX(-50%);background:rgba(10,14,23,.95);border:1px solid rgba(34,211,238,.2);border-radius:14px;padding:14px 24px;z-index:500;backdrop-filter:blur(12px);display:none;max-width:400px;text-align:center}
+.nav-instruction .direction{font-size:15px;font-weight:700;color:#22d3ee;margin-bottom:4px}
+.nav-instruction .detail{font-size:12px;color:#94a3b8}
+.compass{position:absolute;bottom:100px;right:16px;z-index:500;width:56px;height:56px;background:rgba(10,14,23,.9);border:1px solid rgba(255,255,255,.08);border-radius:50%;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(12px)}
+.compass-inner{font-size:11px;font-weight:800;color:#ef4444}
+.gps-status{position:absolute;bottom:24px;right:16px;z-index:500;background:rgba(10,14,23,.9);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px 14px;backdrop-filter:blur(12px);font-size:11px;display:flex;align-items:center;gap:6px}
+.gps-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;animation:pulse-dot 2s infinite}
+.leaflet-container{background:#0d1117!important}
+.leaflet-routing-container{display:none!important}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="logo"><div class="dot"></div><span>ClearPath</span></div>
+  <div class="status">
+    <span class="badge-emergency"><i class="fas fa-circle" style="font-size:6px;margin-right:6px"></i>Emergency Active</span>
+    <span id="vehicleLabel">AMB-1042</span>
+    <span>|</span>
+    <span id="timeDisplay">--:--</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <span id="driverName">Driver</span>
+    <button class="logout-btn" onclick="window.location.href='login.html'"><i class="fas fa-power-off"></i> Logout</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="panel panel-left">
+    <div class="section-title"><i class="fas fa-road"></i> Road Conditions</div>
+    <div class="card">
+      <div class="road-status"><div class="icon-circle icon-green"><i class="fas fa-road"></i></div><div class="info"><h4>MG Road</h4><p>Road is clear • No obstacles</p></div></div>
+      <div class="signal-bar"><span class="sg"></span><span class="sg"></span><span class="sg"></span><span class="sg"></span></div>
+    </div>
+    <div class="card">
+      <div class="road-status"><div class="icon-circle icon-red"><i class="fas fa-car-burst"></i></div><div class="info"><h4>Brigade Road</h4><p>Heavy traffic • Accident reported</p></div></div>
+      <div class="signal-bar"><span class="sr"></span><span class="sr"></span><span class="sy"></span><span class="sr"></span></div>
+    </div>
+    <div class="card">
+      <div class="road-status"><div class="icon-circle icon-yellow"><i class="fas fa-triangle-exclamation"></i></div><div class="info"><h4>Residency Road</h4><p>Moderate traffic • Construction zone</p></div></div>
+      <div class="signal-bar"><span class="sy"></span><span class="sg"></span><span class="sy"></span><span class="sg"></span></div>
+    </div>
+    <div class="card">
+      <div class="road-status"><div class="icon-circle icon-green"><i class="fas fa-check-circle"></i></div><div class="info"><h4>Lavelle Road</h4><p>Clear • Signals preempted</p></div></div>
+      <div class="signal-bar"><span class="sg"></span><span class="sg"></span><span class="sg"></span><span class="sg"></span></div>
+    </div>
+
+    <div class="section-title" style="margin-top:16px"><i class="fas fa-traffic-light"></i> Traffic Density</div>
+    <div class="card">
+      <div class="road-status"><div class="icon-circle icon-cyan"><i class="fas fa-gauge-high"></i></div><div class="info"><h4>Current Route</h4><p>Average density: Low</p></div></div>
+      <div class="traffic-meter"><div class="bar-bg"><div class="bar-fill" style="width:25%;background:linear-gradient(90deg,#22c55e,#22d3ee)"></div></div></div>
+    </div>
+    <div class="card">
+      <div class="road-status"><div class="icon-circle icon-red"><i class="fas fa-gauge-high"></i></div><div class="info"><h4>Alternate Route</h4><p>Average density: High</p></div></div>
+      <div class="traffic-meter"><div class="bar-bg"><div class="bar-fill" style="width:82%;background:linear-gradient(90deg,#eab308,#ef4444)"></div></div></div>
+    </div>
+
+    <div class="section-title" style="margin-top:16px"><i class="fas fa-traffic-light"></i> Signal Status</div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px"><span>Signals on route</span><span style="color:#22d3ee;font-weight:700">8</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px"><span>Preempted (Green)</span><span style="color:#22c55e;font-weight:700">6</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px"><span>Pending</span><span style="color:#eab308;font-weight:700">2</span></div>
+    </div>
+  </div>
+
+  <div class="map-area">
+    <div id="map"></div>
+
+    <div class="map-controls">
+      <div class="map-btn active" id="btnLocate" title="My Location" onclick="locateMe()"><i class="fas fa-crosshairs"></i></div>
+      <div class="map-btn" id="btnTraffic" title="Traffic Layer" onclick="toggleTraffic()"><i class="fas fa-traffic-light"></i></div>
+      <div class="map-btn" id="btnSatellite" title="Satellite View" onclick="toggleSatellite()"><i class="fas fa-satellite"></i></div>
+      <div class="map-btn" id="btnFullscreen" title="Fullscreen" onclick="toggleFullscreen()"><i class="fas fa-expand"></i></div>
+      <div class="map-btn" id="btnZoomIn" title="Zoom In" onclick="map.zoomIn()"><i class="fas fa-plus"></i></div>
+      <div class="map-btn" id="btnZoomOut" title="Zoom Out" onclick="map.zoomOut()"><i class="fas fa-minus"></i></div>
+    </div>
+
+    <div class="nav-instruction" id="navInstruction">
+      <div class="direction" id="navDir"><i class="fas fa-arrow-up"></i> Continue straight on MG Road</div>
+      <div class="detail" id="navDetail">Next turn in 450m • St. John's Hospital in 1.2 km</div>
+    </div>
+
+    <div class="speed-display">
+      <div class="num" id="speed">62</div>
+      <div class="unit">km/h</div>
+    </div>
+
+    <div class="compass"><div class="compass-inner">N</div></div>
+
+    <div class="gps-status" id="gpsStatus"><div class="gps-dot"></div><span id="gpsText">GPS Active</span></div>
+
+    <button class="sos-btn"><i class="fas fa-phone"></i> SOS - Contact Control Room</button>
+  </div>
+
+  <div class="panel panel-right">
+    <div class="section-title"><i class="fas fa-hospital"></i> Nearby Hospitals</div>
+
+    <div class="hospital-card" id="hosp-0" onclick="routeToHospital(0)">
+      <div class="h-icon"><i class="fas fa-hospital"></i></div>
+      <div class="h-info"><h4>St. John's Medical</h4><div class="dist"><i class="fas fa-location-dot"></i> 1.2 km</div><div class="addr">Sarjapur Road, Koramangala</div></div>
+      <div class="h-eta"><div class="time">3</div><div class="unit">min ETA</div></div>
+    </div>
+    <div class="hospital-card" id="hosp-1" onclick="routeToHospital(1)">
+      <div class="h-icon"><i class="fas fa-hospital"></i></div>
+      <div class="h-info"><h4>Fortis Hospital</h4><div class="dist"><i class="fas fa-location-dot"></i> 2.8 km</div><div class="addr">Bannerghatta Road</div></div>
+      <div class="h-eta"><div class="time">6</div><div class="unit">min ETA</div></div>
+    </div>
+    <div class="hospital-card" id="hosp-2" onclick="routeToHospital(2)">
+      <div class="h-icon"><i class="fas fa-hospital"></i></div>
+      <div class="h-info"><h4>Manipal Hospital</h4><div class="dist"><i class="fas fa-location-dot"></i> 3.5 km</div><div class="addr">HAL Airport Road</div></div>
+      <div class="h-eta"><div class="time">8</div><div class="unit">min ETA</div></div>
+    </div>
+    <div class="hospital-card" id="hosp-3" onclick="routeToHospital(3)">
+      <div class="h-icon"><i class="fas fa-hospital"></i></div>
+      <div class="h-info"><h4>Apollo Hospital</h4><div class="dist"><i class="fas fa-location-dot"></i> 4.1 km</div><div class="addr">Seshadripuram</div></div>
+      <div class="h-eta"><div class="time">10</div><div class="unit">min ETA</div></div>
+    </div>
+    <div class="hospital-card" id="hosp-4" onclick="routeToHospital(4)">
+      <div class="h-icon"><i class="fas fa-hospital"></i></div>
+      <div class="h-info"><h4>Narayana Health</h4><div class="dist"><i class="fas fa-location-dot"></i> 5.3 km</div><div class="addr">Hosur Road, Bommasandra</div></div>
+      <div class="h-eta"><div class="time">13</div><div class="unit">min ETA</div></div>
+    </div>
+
+    <div class="section-title" style="margin-top:20px"><i class="fas fa-user-injured"></i> Patient Info</div>
+    <div class="card">
+      <div style="font-size:13px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;justify-content:space-between"><span style="color:#64748b">Condition</span><span style="color:#ef4444;font-weight:600">Critical</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:#64748b">Pickup</span><span style="font-weight:500">MG Road Junction</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:#64748b">Destination</span><span style="color:#22d3ee;font-weight:500" id="destLabel">Select Hospital</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:#64748b">Call Time</span><span>14:23:08</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const user=JSON.parse(localStorage.getItem('clearpath_user')||'{"name":"Driver","vehicle":"AMB-1042"}');
+document.getElementById('driverName').textContent=user.name;
+document.getElementById('vehicleLabel').textContent=user.vehicle||'AMB-1042';
+setInterval(()=>{document.getElementById('timeDisplay').textContent=new Date().toLocaleTimeString()},1000);
+document.getElementById('timeDisplay').textContent=new Date().toLocaleTimeString();
+
+// Map setup
+const map=L.map('map',{zoomControl:false}).setView([12.971,77.594],14);
+const darkTile=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© CartoDB',maxZoom:19}).addTo(map);
+const satTile=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19});
+let isSatellite=false;
+
+// Ambulance marker
+let ambPos=[12.971,77.594];
+const ambIcon=L.divIcon({html:'<div style="font-size:30px;filter:drop-shadow(0 2px 8px rgba(239,68,68,.6))">🚑</div>',iconSize:[34,34],iconAnchor:[17,17],className:''});
+const ambMarker=L.marker(ambPos,{icon:ambIcon}).addTo(map);
+
+// Accuracy circle
+const accCircle=L.circle(ambPos,{radius:50,color:'#22d3ee',fillColor:'#22d3ee',fillOpacity:.08,weight:1}).addTo(map);
+
+// Hospital markers & data
+const hospitals=[
+  {pos:[12.975,77.595],name:"St. John's Medical"},
+  {pos:[12.960,77.580],name:'Fortis Hospital'},
+  {pos:[12.985,77.605],name:'Manipal Hospital'},
+  {pos:[12.990,77.570],name:'Apollo Hospital'},
+  {pos:[12.955,77.610],name:'Narayana Health'}
+];
+const hospIcon=L.divIcon({html:'<div style="font-size:22px">🏥</div>',iconSize:[24,24],iconAnchor:[12,12],className:''});
+const hospMarkers=hospitals.map(h=>L.marker(h.pos,{icon:hospIcon}).addTo(map).bindPopup('<b>'+h.name+'</b>'));
+
+// Traffic signal markers on route
+const signals=[
+  {pos:[12.9715,77.5942],status:'green'},{pos:[12.9725,77.5943],status:'green'},
+  {pos:[12.9735,77.5944],status:'green'},{pos:[12.9740,77.5945],status:'yellow'},
+  {pos:[12.9745,77.5948],status:'yellow'},{pos:[12.9748,77.5950],status:'green'},
+];
+let trafficVisible=false;
+const signalMarkers=signals.map(s=>{
+  const c=s.status==='green'?'#22c55e':s.status==='red'?'#ef4444':'#eab308';
+  const ico=L.divIcon({html:`<div style="width:14px;height:14px;border-radius:50%;background:${c};box-shadow:0 0 8px ${c};border:2px solid rgba(255,255,255,.2)"></div>`,iconSize:[14,14],iconAnchor:[7,7],className:''});
+  return L.marker(s.pos,{icon:ico});
+});
+
+// Route line
+let currentRoute=null;
+let routingControl=null;
+
+function routeToHospital(idx){
+  document.querySelectorAll('.hospital-card').forEach(c=>c.classList.remove('selected'));
+  document.getElementById('hosp-'+idx).classList.add('selected');
+  document.getElementById('destLabel').textContent=hospitals[idx].name;
+
+  // Remove old route
+  if(currentRoute) map.removeLayer(currentRoute);
+
+  // Draw route polyline with intermediate points
+  const dest=hospitals[idx].pos;
+  const midLat=(ambPos[0]+dest[0])/2+(Math.random()-.5)*.005;
+  const midLng=(ambPos[1]+dest[1])/2+(Math.random()-.5)*.005;
+  const routeCoords=[ambPos,[midLat,midLng],dest];
+
+  currentRoute=L.polyline(routeCoords,{color:'#22d3ee',weight:5,opacity:.8,dashArray:'12 8',className:'route-glow'}).addTo(map);
+  map.fitBounds(currentRoute.getBounds(),{padding:[60,60]});
+
+  // Show nav instruction
+  const navEl=document.getElementById('navInstruction');
+  navEl.style.display='block';
+  const dist=((Math.abs(dest[0]-ambPos[0])+Math.abs(dest[1]-ambPos[1]))*111).toFixed(1);
+  document.getElementById('navDir').innerHTML=`<i class="fas fa-arrow-up"></i> Navigate to ${hospitals[idx].name}`;
+  document.getElementById('navDetail').textContent=`Distance: ${dist} km • Shortest emergency route`;
+
+  // Fly to view
+  setTimeout(()=>map.flyTo([(ambPos[0]+dest[0])/2,(ambPos[1]+dest[1])/2],14,{duration:1}),300);
+}
+
+// Simulate ambulance movement along route
+let simIdx=0;
+const simPath=[[12.971,77.594],[12.9715,77.5942],[12.9722,77.5943],[12.9730,77.5944],[12.9738,77.5946],[12.9745,77.5948],[12.9750,77.5950]];
+setInterval(()=>{
+  simIdx=(simIdx+1)%simPath.length;
+  ambPos=simPath[simIdx];
+  ambMarker.setLatLng(ambPos);
+  accCircle.setLatLng(ambPos);
+  document.getElementById('speed').textContent=Math.floor(45+Math.random()*35);
+
+  // Store position for control room to read
+  localStorage.setItem('amb_1042_pos',JSON.stringify({lat:ambPos[0],lng:ambPos[1],speed:document.getElementById('speed').textContent,time:Date.now()}));
+},1500);
+
+// GPS location tracking
+function locateMe(){
+  document.getElementById('btnLocate').classList.add('active');
+  map.flyTo(ambPos,16,{duration:.8});
+}
+
+function toggleTraffic(){
+  const btn=document.getElementById('btnTraffic');
+  trafficVisible=!trafficVisible;
+  btn.classList.toggle('active');
+  signalMarkers.forEach(m=>{if(trafficVisible)m.addTo(map);else map.removeLayer(m);});
+}
+
+function toggleSatellite(){
+  const btn=document.getElementById('btnSatellite');
+  isSatellite=!isSatellite;
+  btn.classList.toggle('active');
+  if(isSatellite){map.removeLayer(darkTile);satTile.addTo(map);}
+  else{map.removeLayer(satTile);darkTile.addTo(map);}
+}
+
+function toggleFullscreen(){
+  if(!document.fullscreenElement)document.documentElement.requestFullscreen();
+  else document.exitFullscreen();
+}
+
+// Try real GPS
+if(navigator.geolocation){
+  document.getElementById('gpsText').textContent='GPS Active';
+}
+</script>
+</body>
+</html>
